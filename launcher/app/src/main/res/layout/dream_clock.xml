@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Screensaver (ClockDream): clock and date that drift around a black screen over an ambient glow. -->
+<!-- DaironTV rest screen: a quiet clock that drifts to prevent OLED burn-in. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FF000000">
 
-    <!-- The glow is its background; clock_wallpaper puts the picture in it, cropped like Home's. -->
     <ImageView
         android:id="@+id/dreamAmbient"
         android:layout_width="match_parent"
@@ -17,49 +16,108 @@
         android:id="@+id/dreamContent"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:baselineAligned="true">
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="4dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="@drawable/dream_accent" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@string/font_medium"
+                        android:letterSpacing="0.18"
+                        android:text="@string/dream_brand"
+                        android:textColor="#E6FFFFFF"
+                        android:textSize="15sp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:fontFamily="@string/font_regular"
+                        android:letterSpacing="0.15"
+                        android:text="@string/dream_rest_mode"
+                        android:textColor="#B3D5DCFF"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
 
             <TextClock
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
                 android:format12Hour="h:mm"
                 android:format24Hour="HH:mm"
-                android:textColor="#E6FFFFFF"
+                android:textColor="#F2FFFFFF"
                 android:textSize="120sp"
                 android:fontFamily="@string/font_extralight"
                 android:letterSpacing="-0.04"
                 android:includeFontPadding="false" />
 
-            <TextClock
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:format12Hour="a"
-                android:format24Hour=""
-                android:textColor="#99FFFFFF"
-                android:textSize="22sp"
-                android:fontFamily="@string/font_medium"
-                android:letterSpacing="0.08"
-                android:textAllCaps="true" />
+                android:layout_marginStart="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextClock
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:format12Hour="a"
+                    android:format24Hour=""
+                    android:textColor="#CCD5DCFF"
+                    android:textSize="20sp"
+                    android:fontFamily="@string/font_medium"
+                    android:letterSpacing="0.08"
+                    android:textAllCaps="true" />
+
+                <TextClock
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="18dp"
+                    android:format12Hour="@string/date_format"
+                    android:format24Hour="@string/date_format"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="18sp"
+                    android:fontFamily="@string/font_regular"
+                    android:letterSpacing="0.10"
+                    android:textAllCaps="true" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextClock
+        <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_marginTop="4dp"
-            android:format12Hour="@string/date_format"
-            android:format24Hour="@string/date_format"
-            android:textColor="#8CFFFFFF"
-            android:textSize="18sp"
-            android:fontFamily="@string/font_regular"
-            android:letterSpacing="0.14"
-            android:textAllCaps="true" />
+            android:layout_marginStart="66dp"
+            android:background="@drawable/dream_photo_frame"
+            android:clipToOutline="true"
+            android:padding="3dp">
+
+            <ImageView
+                android:id="@+id/dreamPortrait"
+                android:layout_width="320dp"
+                android:layout_height="400dp"
+                android:scaleType="centerCrop"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>
