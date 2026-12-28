@@ -197,7 +197,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** cinematic_home: only then does a launch record the last-opened app the shelf uses. */
     private final boolean cinematic;
     /** Dock order (config.xml dock_apps, or a theme's config.json). */
-    private final List<String> favourites;
+    private final List<String> configuredFavourites;
+    /** Dock order after package-name fallbacks have been resolved against the installed TV apps. */
+    private List<String> favourites;
     /** Grid apps fill the dock slots dock_apps leaves free (config.xml, fill_dock). */
     private final boolean fillDock;
     /** Dock apps found at the last reload, and the empty slots after them. */
@@ -232,6 +234,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.ctx = ctx;
         this.listener = listener;
         this.dockSize = dockSize;
+        this.configuredFavourites = cfg.dockApps;
         this.favourites = cfg.dockApps;
         this.fillDock = cfg.fillDock;
         this.hidden = new HashSet<>(cfg.hiddenApps);
@@ -285,6 +288,34 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                         && seen.add(ri.activityInfo.packageName)) found.add(ri);
             }
         }
+        // Sideloaded TV apps can expose only CATEGORY_LAUNCHER. Find Xuper by its visible name
+        // when the store package is absent, and include that launchable activity in the dock.
+        if (configuredFavourites.contains(DockAppResolver.XUPER_STORE_PACKAGE)
+                && !tvPackages.contains(DockAppResolver.XUPER_STORE_PACKAGE)) {
+            Set<String> seen = new HashSet<>();
+            for (ResolveInfo ri : found) {
+                if (ri.activityInfo != null) seen.add(ri.activityInfo.packageName);
+            }
+            for (ResolveInfo ri : pm.queryIntentActivities(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                if (ri.activityInfo == null || seen.contains(ri.activityInfo.packageName)) continue;
+                String label = appLabels.containsKey(ri.activityInfo.packageName)
+                        ? appLabels.get(ri.activityInfo.packageName) : String.valueOf(ri.loadLabel(pm));
+                if (DockAppResolver.isXuperLabel(label)) {
+                    found.add(ri);
+                    added.add(ri.activityInfo.packageName);
+                    seen.add(ri.activityInfo.packageName);
+                }
+            }
+        }
+        Map<String, String> installedLabels = new HashMap<>();
+        for (ResolveInfo ri : found) {
+            if (ri.activityInfo == null) continue;
+            String pkg = ri.activityInfo.packageName;
+            String label = appLabels.containsKey(pkg) ? appLabels.get(pkg) : String.valueOf(ri.loadLabel(pm));
+            installedLabels.put(pkg, label);
+        }
+        favourites = DockAppResolver.resolve(configuredFavourites, installedLabels);
         Map<String, Cards.Card> cardByPkg = new HashMap<>();
         for (Cards.Card c : cards) cardByPkg.put(c.pkg, c);
         List<Entry> fresh = new ArrayList<>();

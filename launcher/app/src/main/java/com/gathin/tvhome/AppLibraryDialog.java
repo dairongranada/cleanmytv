@@ -49,7 +49,7 @@ import java.util.function.Predicate;
 /** On-demand installed-app picker. Uses the launcher's glass resources; no backdrop capture or blur. */
 final class AppLibraryDialog {
     /**
-     * The catalogue, the labels and the icons load here, off the UI thread: each label and icon opens the app's
+     * The catalogue, the labels and the artwork load here, off the UI thread: each label and icon opens the app's
      * resources, and on a TCL G09 that froze Home for 60-140 ms (2 to 4 janky frames) every time the library opened.
      */
     private static final ExecutorService LOADER = Executors.newSingleThreadExecutor();
@@ -82,6 +82,8 @@ final class AppLibraryDialog {
     private final boolean selectionMode;
     /** library_ok_opens without app_library_selection: OK opens every app, Add to Home is in the hold menu. */
     private final boolean okOpens;
+    /** The Games entry filters on Android's declared application category. */
+    private final boolean gamesOnly;
     private final boolean animations;
     private final boolean rtl;
     private TextView instructions;
@@ -147,13 +149,16 @@ final class AppLibraryDialog {
      *  setups are unaffected. See LibraryApps.excludedFromCatalog(). */
     private final Set<String> excludedApps;
 
-    AppLibraryDialog(Activity activity, boolean animations, boolean reducedMotion, boolean selectionMode, boolean okOpens, Predicate<String> onHome, Runnable changed, Runnable dismissed, Set<String> excludedApps) {
+    AppLibraryDialog(Activity activity, boolean animations, boolean reducedMotion, boolean selectionMode,
+                     boolean okOpens, boolean gamesOnly, Predicate<String> onHome, Runnable changed,
+                     Runnable dismissed, Set<String> excludedApps) {
         this.activity = activity;
         this.animations = animations;
         this.rtl = activity.getResources().getBoolean(R.bool.rtl_app_grid);
         this.reducedMotion = reducedMotion;
         this.selectionMode = selectionMode;
         this.okOpens = okOpens && !selectionMode;
+        this.gamesOnly = gamesOnly;
         this.onHome = onHome;
         this.changed = changed;
         this.dismissed = dismissed;
@@ -232,6 +237,7 @@ final class AppLibraryDialog {
             for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
                 for (ResolveInfo info : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
                     if (info.activityInfo == null || !info.activityInfo.exported) continue;
+                    if (gamesOnly && !GameCatalog.includes(info.activityInfo.applicationInfo)) continue;
                     String pkg = info.activityInfo.packageName;
                     if (Intent.CATEGORY_LEANBACK_LAUNCHER.equals(category)) tv.add(pkg);
                     if (!pkg.equals(self) && !LibraryApps.excludedFromCatalog(excludedApps, pkg) && !unique.containsKey(pkg)) unique.put(pkg, info);
@@ -309,7 +315,7 @@ final class AppLibraryDialog {
         catch (RuntimeException unavailable) { return pkg; }
     }
 
-    /** The app's icon from this opening's cache, or loaded on LOADER and set once it arrives. */
+    /** A game banner when available, otherwise the app icon; loaded on LOADER and cached for this opening. */
     private void bindIcon(ImageView icon, ResolveInfo app) {
         String pkg = app.activityInfo.packageName;
         icon.setTag(pkg);
@@ -319,7 +325,13 @@ final class AppLibraryDialog {
         PackageManager pm = activity.getPackageManager();
         LOADER.execute(() -> {
             Drawable loaded;
-            try { loaded = app.loadIcon(pm); }
+            try {
+                int banner = app.activityInfo.banner;
+                if (banner == 0) banner = app.activityInfo.applicationInfo.banner;
+                loaded = gamesOnly && banner != 0
+                        ? pm.getDrawable(app.activityInfo.packageName, banner, app.activityInfo.applicationInfo) : null;
+                if (loaded == null) loaded = app.loadIcon(pm);
+            }
             catch (RuntimeException unavailable) { loaded = null; }
             Drawable result = loaded;
             main.post(() -> {
@@ -356,13 +368,14 @@ final class AppLibraryDialog {
         header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(12), dp(4), dp(8), dp(4));
-        TextView title = text(activity.getString(R.string.app_library), 22, Color.WHITE);
+        TextView title = text(activity.getString(gamesOnly ? R.string.games_library : R.string.app_library), 22, Color.WHITE);
         header.addView(title, new LinearLayout.LayoutParams(0, dp(36), 1));
         title.setGravity(Gravity.CENTER_VERTICAL | (rtl ? Gravity.RIGHT : Gravity.LEFT));
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         TextView count = text(activity.getResources().getQuantityString(
-                R.plurals.library_app_count, totalApps, totalApps), 13, 0xA6FFFFFF);
+                gamesOnly ? R.plurals.games_library_count : R.plurals.library_app_count,
+                totalApps, totalApps), 13, 0xA6FFFFFF);
         count.setSingleLine(true);
         header.addView(count, new LinearLayout.LayoutParams(-2, -2));
         // The launcher has no global supportsRtl: explicitly mirror this horizontal row.
@@ -380,7 +393,7 @@ final class AppLibraryDialog {
         panel.setFocusableInTouchMode(apps.isEmpty());
         if (apps.isEmpty()) {
             instructions.setVisibility(View.GONE);
-            heading(activity.getString(R.string.library_empty));
+            heading(activity.getString(gamesOnly ? R.string.games_library_empty : R.string.library_empty));
             panel.setFocusableInTouchMode(true);
             panel.requestFocus();
             return;
@@ -623,7 +636,8 @@ final class AppLibraryDialog {
             ImageView icon = new ImageView(activity);
             icon.setId(R.id.icon);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            content.addView(icon, new LinearLayout.LayoutParams(dp(60), dp(60)));
+            int art = gamesOnly ? 88 : 60;
+            content.addView(icon, new LinearLayout.LayoutParams(dp(art), dp(art)));
             TextView name = text("", 15, Color.WHITE);
             name.setId(R.id.title);
             name.setGravity(Gravity.CENTER);
