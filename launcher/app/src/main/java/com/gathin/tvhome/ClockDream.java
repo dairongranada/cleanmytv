@@ -3,8 +3,8 @@ package com.gathin.tvhome;
 import android.service.dreams.DreamService;
 
 /**
- * Screensaver: the launcher's thin clock and date on black, over a slow ambient glow (ClockScene).
- * No network, no images: cheap enough for a 1 GB TV.
+ * Screensaver: DaironTV's clock, slow ambient glow and one small 4:5 portrait (ClockScene).
+ * No network, video or background service; the bundled photos are sampled for the on-screen card.
  */
 public class ClockDream extends DreamService {
 

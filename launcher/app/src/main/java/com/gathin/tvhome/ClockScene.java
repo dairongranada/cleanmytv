@@ -26,14 +26,19 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * The clock screensaver's scene (layout dream_clock): the thin clock and date on black over a slow ambient
- * glow. Every minute the clock drifts to a new spot and the glow shifts colour, so nothing burns in; a
+ * The clock screensaver's scene (layout dream_clock): D-pad-free rest mode with a drifting clock, ambient glow
+ * and a slowly rotating 4:5 photo card. Every minute the clock drifts to a new spot, so nothing burns in; a
  * ClockRefresh keeps its TextClocks current where Android would not.
  * Shared by ClockDream (the system screensaver) and ClockActivity (Home left idle).
  */
 final class ClockScene {
 
     private static final long MOVE_MS = 60_000L;
+    private static final long PORTRAIT_CHANGE_MS = 180_000L;
+    private static final int[] PORTRAITS = {
+            R.drawable.rest_photo_1, R.drawable.rest_photo_2,
+            R.drawable.rest_photo_3, R.drawable.rest_photo_4
+    };
     /** The glow's colour change: 16 steps over 8 s. Animated per frame it redrew the full-screen gradient ~480 times. */
     private static final int GLOW_STEPS = 16;
     private static final long GLOW_STEP_MS = 500L;
@@ -45,6 +50,7 @@ final class ClockScene {
     private final View content;
     private final ClockRefresh clockRefresh;
     private final ImageView ambient;
+    private final ImageView portrait;
     private final GradientDrawable glow;
     private int colorIndex;
     private int glowColor;
@@ -67,6 +73,8 @@ final class ClockScene {
     private String order;
     private Map<String, Set<String>> moods;
     private String latitude, longitude;
+    private int portraitIndex;
+    private long portraitShownMs;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -74,6 +82,7 @@ final class ClockScene {
             moveClock();
             shiftGlow();
             advanceWallpaper();
+            advancePortrait();
             handler.postDelayed(this, MOVE_MS);
         }
     };
@@ -83,6 +92,9 @@ final class ClockScene {
         content = root.findViewById(R.id.dreamContent);
         clockRefresh = new ClockRefresh(content);
         ambient = root.findViewById(R.id.dreamAmbient);
+        portrait = root.findViewById(R.id.dreamPortrait);
+        portraitIndex = random.nextInt(PORTRAITS.length);
+        portrait.setImageResource(PORTRAITS[portraitIndex]);
         glow = new GradientDrawable();
         glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         ambient.setBackground(glow);
@@ -108,7 +120,20 @@ final class ClockScene {
         handler.removeCallbacksAndMessages(null);   // the tick and any glow steps still queued
         clockRefresh.stop();
         content.animate().cancel();
+        portrait.animate().cancel();
         wallpaperGeneration++;   // a decode still running must not attach its picture to a stopped scene
+    }
+
+    /** Rotate the four bundled 4:5 photos slowly; only the current photo is decoded into the view. */
+    private void advancePortrait() {
+        portraitShownMs += MOVE_MS;
+        if (portraitShownMs < PORTRAIT_CHANGE_MS) return;
+        portraitShownMs = 0;
+        portraitIndex = (portraitIndex + 1) % PORTRAITS.length;
+        portrait.animate().alpha(0f).setDuration(350).withEndAction(() -> {
+            portrait.setImageResource(PORTRAITS[portraitIndex]);
+            portrait.animate().alpha(1f).setDuration(650).start();
+        }).start();
     }
 
     /**
